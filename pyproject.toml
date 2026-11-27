@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "piaojia"
+version = "0.1.0"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+
+[project.scripts]
+piaojia = "piaojia.cli:main"
+
+[project.optional-dependencies]
+pdf = ["pypdf>=3"]
+xlsx = ["openpyxl>=3.1"]
+image = ["zxing-cpp>=2", "Pillow>=9"]
+full = ["pypdf>=3", "openpyxl>=3.1", "zxing-cpp>=2", "Pillow>=9"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
