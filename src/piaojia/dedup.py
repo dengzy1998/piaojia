@@ -46,6 +46,10 @@ def find_exact_file_duplicates(invoices: Iterable[Invoice]) -> list[DupGroup]:
 
 
 def apply_dedup(invoices: Iterable[Invoice]) -> list[DupGroup]:
+    invoices = list(invoices)
+    for invoice in invoices:
+        invoice.is_duplicate = False
+        invoice.duplicate_of = None
     groups = find_duplicates(invoices)
     for group in groups:
         group.canonical.is_duplicate = False

@@ -1,0 +1,4 @@
+<Invoice><InvoiceNumber>00000004</InvoiceNumber><IssueDate>2024-02-30</IssueDate>
+<TotalAmWithoutTax>NaN</TotalAmWithoutTax><TotalTaxAm>Infinity</TotalTaxAm>
+<TotalTaxIncludedAmount>bad</TotalTaxIncludedAmount>
+<Item><ItemName>invalid</ItemName><Quantity>oops</Quantity><Amount>NaN</Amount></Item></Invoice>

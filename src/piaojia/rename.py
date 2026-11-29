@@ -8,6 +8,7 @@ import re
 import shutil
 from typing import Iterable
 
+from .errors import PiaojiaError
 from .model import Invoice
 
 
@@ -75,7 +76,10 @@ def plan_renames(invoices: Iterable[Invoice], *, template: str = DEFAULT_TEMPLAT
             "amount": f"{inv.amount_excl_tax:.2f}" if inv.amount_excl_tax is not None else "0.00",
             "type": short_type, "ext": src.suffix.lower().lstrip("."),
         }
-        stem = sanitize(template.format(**tokens)) or "_"
+        try:
+            stem = sanitize(template.format(**tokens)) or "_"
+        except (KeyError, ValueError, IndexError, AttributeError) as exc:
+            raise PiaojiaError(f"重命名模板无效：{exc}") from exc
         parent = src.parent / month if archive_by_month else src.parent
         dst = parent / f"{stem}{src.suffix.lower()}"
         if dst == src:
@@ -112,7 +116,12 @@ def apply_renames(ops: Iterable[RenameOp], *, log_path: str | Path | None = None
 def undo_renames(log_path: str | Path) -> list[str]:
     """Reverse logged moves where possible, returning problems without overwrites."""
     with Path(log_path).open(encoding="utf-8-sig", newline="") as stream:
-        rows = list(csv.DictReader(stream))
+        reader = csv.DictReader(stream)
+        if not reader.fieldnames or not {"src", "dst"}.issubset(reader.fieldnames):
+            raise PiaojiaError("重命名日志缺少 src/dst 列")
+        rows = list(reader)
+        if any(not row.get("src") or not row.get("dst") for row in rows):
+            raise PiaojiaError("重命名日志含空 src/dst 路径")
     problems = []
     for row in reversed(rows):
         src, dst = Path(row["src"]), Path(row["dst"])

@@ -70,12 +70,13 @@ def render_report_md(
     buyer_name: str | None = None,
     buyer_tax_id: str | None = None,
     note: str | None = None,
+    generated_at: datetime | None = None,
 ) -> str:
     """Render invoices into a human-readable Markdown report."""
     invoices = list(invoices)
     summary, included, problems = _assemble(invoices, buyer_name, buyer_tax_id)
     total_count = len(included) + summary.duplicate_count
-    generated = datetime.now().strftime("%Y-%m-%d %H:%M")
+    generated = (generated_at if generated_at is not None else datetime.now()).strftime("%Y-%m-%d %H:%M")
     lines = [
         f"# {_markdown_cell(title)}",
         "",
@@ -133,13 +134,14 @@ def render_report_html(
     buyer_name: str | None = None,
     buyer_tax_id: str | None = None,
     note: str | None = None,
+    generated_at: datetime | None = None,
 ) -> str:
     """Render invoices as a standalone HTML document with print styling."""
     invoices = list(invoices)
     summary, included, problems = _assemble(invoices, buyer_name, buyer_tax_id)
     total_count = len(included) + summary.duplicate_count
     escape = lambda value: html.escape(str(value), quote=True)
-    generated = datetime.now().strftime("%Y-%m-%d %H:%M")
+    generated = (generated_at if generated_at is not None else datetime.now()).strftime("%Y-%m-%d %H:%M")
     meta = [f"<p>生成时间：{escape(generated)}</p>",
             f"<p>发票张数：{total_count}（重复 {summary.duplicate_count} 张不计入合计）</p>"]
     buyer = _buyer_line(buyer_name, buyer_tax_id)

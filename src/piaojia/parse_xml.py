@@ -6,7 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 
 from .errors import PiaojiaError
-from .model import Invoice, InvoiceItem
+from .model import Invoice, InvoiceItem, Issue
 
 _FIELDS = {
     "number": ("einvoicenumber", "invoicenumber", "fphm", "invoiceno", "fpnum"),
@@ -74,7 +74,7 @@ def _date(value: str | None) -> date | None:
     return None
 
 
-def _items(root: ET.Element) -> list[InvoiceItem]:
+def _items(root: ET.Element, issues: list[Issue]) -> list[InvoiceItem]:
     items = []
     seen = set()
 
@@ -93,7 +93,11 @@ def _items(root: ET.Element) -> list[InvoiceItem]:
         values = {field: _pick(fields, tags) for field, tags in _ITEM_FIELDS.items()}
         values["name"] = name
         for field in ("quantity", "unit_price", "amount", "tax_rate", "tax_amount"):
-            values[field] = _decimal(values[field])
+            raw = values[field]
+            values[field] = _decimal(raw)
+            if raw is not None and values[field] is None:
+                issues.append(Issue("warning", "XML_VALUE_INVALID",
+                                    f"明细 {name} 的 {field} 无效"))
         key = tuple(values.values())
         if key not in seen:
             items.append(InvoiceItem(**values))
@@ -128,6 +132,8 @@ def parse_xml_bytes(data: bytes, *, source_path: str) -> Invoice:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
             text = data.decode("gb18030")
+        if re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", text, re.IGNORECASE):
+            raise PiaojiaError("XML 不支持 DTD 或实体声明")
         root = ET.fromstring(text)
     except (UnicodeError, ET.ParseError, ValueError) as exc:
         raise PiaojiaError("不是有效的 XML 文件") from exc
@@ -140,7 +146,13 @@ def parse_xml_bytes(data: bytes, *, source_path: str) -> Invoice:
                 value = _decimal(value)
             elif field == "issue_date":
                 value = _date(value)
+            if value is None:
+                invoice.issues.append(Issue("warning", "XML_VALUE_INVALID", f"XML 字段 {field} 无效"))
             setattr(invoice, field, value)
     invoice.invoice_type, invoice.invoice_type_raw = _detect_type(root)
-    invoice.items = _items(root)
+    invoice.items = _items(root, invoice.issues)
+    missing = [field for field in ("number", "issue_date", "total_incl_tax")
+               if getattr(invoice, field) in (None, "")]
+    if missing:
+        invoice.issues.append(Issue("warning", "XML_PARTIAL", "XML 缺少有效字段：" + "、".join(missing)))
     return invoice

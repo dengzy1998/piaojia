@@ -1,0 +1,12 @@
+<Invoice>
+  <Title>增值税普通发票</Title>
+  <InvoiceCode>001234567890</InvoiceCode>
+  <InvoiceNumber>00000001</InvoiceNumber>
+  <IssueDate>2024-02-29</IssueDate>
+  <BuyerName>演示购买方</BuyerName>
+  <SellerName>演示销售方</SellerName>
+  <TotalAmWithoutTax>100.00</TotalAmWithoutTax>
+  <TotalTaxAm>6.00</TotalTaxAm>
+  <TotalTaxIncludedAmount>106.00</TotalTaxIncludedAmount>
+  <Item><ItemName>演示服务</ItemName><Quantity>1</Quantity><Amount>100.00</Amount><TaxAmount>6.00</TaxAmount></Item>
+</Invoice>

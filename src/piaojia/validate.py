@@ -1,6 +1,6 @@
 """Pure invoice checks and Chinese uppercase RMB amount parsing."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
 from .model import Invoice, Issue
@@ -14,7 +14,7 @@ _USCC_WEIGHTS = (1, 3, 9, 27, 19, 26, 16, 17, 20, 29, 25, 13, 8, 24, 10, 30, 28)
 
 def parse_amount_in_words(text: str | None) -> Decimal | None:
     """Parse uppercase RMB digits and units, returning None for unknown text."""
-    if not text or not text.strip():
+    if not isinstance(text, str) or not text.strip():
         return None
     integer = 0
     section = 0
@@ -49,9 +49,22 @@ def parse_amount_in_words(text: str | None) -> Decimal | None:
     return Decimal(integer + section + (digit or 0)) + fraction
 
 
+def _numeric_issues(inv: Invoice) -> list[Issue]:
+    values = [(field, getattr(inv, field)) for field in
+              ("amount_excl_tax", "tax_amount", "total_incl_tax")]
+    for index, item in enumerate(inv.items, 1):
+        values.extend((f"items[{index}].{field}", getattr(item, field))
+                      for field in ("quantity", "unit_price", "amount", "tax_amount", "tax_rate"))
+    return [Issue("error", "NUMERIC_INVALID", f"{field} 必须是有限 Decimal 或 None")
+            for field, value in values
+            if value is not None and (not isinstance(value, Decimal) or not value.is_finite())]
+
+
 def check_amount_identity(inv: Invoice) -> list[Issue]:
     """Check total arithmetic and available item amount and tax sums."""
-    issues = []
+    issues = _numeric_issues(inv)
+    if issues:
+        return issues
     excl, tax, total = inv.amount_excl_tax, inv.tax_amount, inv.total_incl_tax
     if all(value is not None for value in (excl, tax, total)):
         if abs(excl + tax - total) > Decimal("0.01"):
@@ -69,6 +82,8 @@ def check_words_match(inv: Invoice) -> list[Issue]:
     """Compare uppercase RMB text with the numeric inclusive total."""
     if not inv.total_in_words or inv.total_incl_tax is None:
         return []
+    if not isinstance(inv.total_incl_tax, Decimal) or not inv.total_incl_tax.is_finite():
+        return [Issue("error", "NUMERIC_INVALID", "total_incl_tax 必须是有限 Decimal 或 None")]
     amount = parse_amount_in_words(inv.total_in_words)
     if amount is None:
         return [Issue("warning", "WORDS_UNPARSED", "无法解析大写金额")]
@@ -79,8 +94,10 @@ def check_words_match(inv: Invoice) -> list[Issue]:
 
 def check_tax_id_value(tax_id: str | None) -> list[Issue]:
     """Validate an 18-character USCC or the legacy 15-character format."""
-    if not tax_id:
+    if tax_id is None or tax_id == "":
         return []
+    if not isinstance(tax_id, str):
+        return [Issue("warning", "TAXID_FORMAT", "税号必须是字符串")]
     if len(tax_id) == 18:
         if any(char not in _USCC_CHARSET for char in tax_id):
             return [Issue("error", "TAXID_CHARSET", "税号包含非法字符")]
@@ -95,24 +112,30 @@ def check_tax_id_value(tax_id: str | None) -> list[Issue]:
     return [Issue("warning", "TAXID_FORMAT", "税号格式不正确")]
 
 
-def check_number_format(inv: Invoice) -> list[Issue]:
+def check_number_format(inv: Invoice, *, as_of: date | None = None) -> list[Issue]:
     """Check invoice identifiers and dates for suspicious values."""
+    if as_of is not None and (not isinstance(as_of, date) or isinstance(as_of, datetime)):
+        raise TypeError("as_of 必须是 date 或 None")
     issues = []
-    if inv.number and (len(inv.number) not in (8, 20) or not inv.number.isdigit()):
+    if inv.number not in (None, "") and (not isinstance(inv.number, str)
+            or len(inv.number) not in (8, 20) or not inv.number.isascii() or not inv.number.isdigit()):
         issues.append(Issue("warning", "NUMBER_FORMAT", "发票号码应为8位或20位数字"))
-    if inv.code and (len(inv.code) not in (10, 12) or not inv.code.isdigit()):
+    if inv.code not in (None, "") and (not isinstance(inv.code, str)
+            or len(inv.code) not in (10, 12) or not inv.code.isascii() or not inv.code.isdigit()):
         issues.append(Issue("warning", "CODE_FORMAT", "发票代码应为10位或12位数字"))
     if inv.issue_date is not None:
-        if inv.issue_date > date.today():
+        if not isinstance(inv.issue_date, date) or isinstance(inv.issue_date, datetime):
+            issues.append(Issue("warning", "DATE_INVALID", "开票日期必须是 date 或 None"))
+        elif inv.issue_date > (as_of if as_of is not None else date.today()):
             issues.append(Issue("warning", "DATE_FUTURE", "开票日期晚于今天"))
-        if inv.issue_date < date(2015, 1, 1):
+        elif inv.issue_date < date(2015, 1, 1):
             issues.append(Issue("warning", "DATE_OLD", "开票日期早于2015年"))
     return issues
 
 
-def validate_invoice(inv: Invoice) -> Invoice:
+def validate_invoice(inv: Invoice, *, as_of: date | None = None) -> Invoice:
     """Append validation issues once per (code, message), returning the invoice."""
-    issues = check_amount_identity(inv) + check_words_match(inv) + check_number_format(inv)
+    issues = check_amount_identity(inv) + check_words_match(inv) + check_number_format(inv, as_of=as_of)
     for prefix, tax_id in (("购买方", inv.buyer_tax_id), ("销售方", inv.seller_tax_id)):
         for issue in check_tax_id_value(tax_id):
             issues.append(Issue(issue.severity, issue.code, prefix + issue.message))

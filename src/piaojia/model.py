@@ -54,6 +54,8 @@ class Invoice:
     duplicate_of: str | None = None
 
     def dedup_key(self) -> tuple | None:
+        if not self.number:
+            return None
         if self.code:
             return ("code", self.code, self.number)
         if self.number and len(self.number) == 20:

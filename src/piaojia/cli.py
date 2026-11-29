@@ -1,6 +1,7 @@
 """Chinese command-line interface for local invoice workflows."""
 
 import argparse
+from datetime import datetime
 import json
 from pathlib import Path
 import sys
@@ -54,6 +55,7 @@ def _parser() -> argparse.ArgumentParser:
     report.add_argument("-o", required=True, metavar="输出文件", help="HTML 或 Markdown 文件")
     report.add_argument("--title", default="报销发票汇总单", metavar="标题", help="汇总单标题")
     buyer_options(report)
+    report.add_argument("--generated-at", type=datetime.fromisoformat, help="固定报告时间（ISO 8601）")
     pack = command("printpack", "合并 PDF 发票为 A4 打印包", paths=False)
     pack.add_argument("pdfs", nargs="+", metavar="PDF", help="待合并的 PDF 文件")
     pack.add_argument("-o", required=True, metavar="输出文件", help="输出 PDF 文件")
@@ -79,6 +81,8 @@ def _scan(paths, *, recursive=True) -> list[Invoice]:
 
 def _run(args) -> int:
     if args.command == "serve":
+        if not 1 <= args.port <= 65535:
+            raise PiaojiaError("端口必须在 1..65535 之间")
         from . import webapp
 
         non_loopback = args.host not in ("127.0.0.1", "localhost", "::1")
@@ -137,7 +141,7 @@ def _run(args) -> int:
         out = Path(args.o)
         render = render_report_html if out.suffix.lower() in (".html", ".htm") else render_report_md
         out.write_text(render(invoices, title=args.title, buyer_name=args.buyer_name,
-                              buyer_tax_id=args.buyer_tax_id), encoding="utf-8")
+                              buyer_tax_id=args.buyer_tax_id, generated_at=args.generated_at), encoding="utf-8")
         print(f"已生成 {out}")
     elif args.command == "printpack":
         out, warnings = merge_invoice_pdfs(args.pdfs, Path(args.o), per_page=args.per_page)

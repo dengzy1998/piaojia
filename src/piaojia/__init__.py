@@ -8,7 +8,7 @@ from .parse_xml import parse_xml_bytes
 from .scan import ScanResult, scan_paths
 from .validate import parse_amount_in_words, validate_invoice
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Invoice", "InvoiceItem", "Issue", "PiaojiaError", "__version__",

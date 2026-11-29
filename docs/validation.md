@@ -7,6 +7,10 @@
 | 代码 | 级别 | 含义 | 触发条件 |
 | --- | --- | --- | --- |
 | AMOUNT_MISMATCH | error | 金额勾稽不平 | 不含税金额、税额、价税合计均有值，且绝对差额超过 0.01 元 |
+| NUMERIC_INVALID | error | 金额或明细数值类型无效 | API 字段不是有限 Decimal 或 None；不对无效数值执行金额运算 |
+| XML_VALUE_INVALID | warning | XML 字段无法解析 | 已提供的日期、金额或明细数值无效；字段置为 None，保留其余信息 |
+| XML_PARTIAL | warning | XML 提取不完整 | 缺少有效发票号码、日期或价税合计，消息列出缺失字段 |
+| DATE_INVALID | warning | API 日期类型无效 | issue_date 不是 datetime.date 或 None（datetime.datetime 也不接受） |
 | ITEM_SUM_MISMATCH | warning | 明细金额与汇总不一致 | 至少一条明细金额有值、不含税金额有值，且可用明细金额之和与不含税金额相差超过 0.02 元 |
 | ITEM_TAX_MISMATCH | warning | 明细税额与汇总不一致 | 至少一条明细税额有值、总税额有值，且可用明细税额之和与总税额相差超过 0.02 元 |
 | WORDS_UNPARSED | warning | 大写金额无法解析 | 大写金额和价税合计均有值，但金额解析器无法识别大写金额 |
@@ -14,9 +18,9 @@
 | TAXID_CHARSET | error | 18 位税号包含非法字符 | 购买方或销售方税号长度为 18，但含有不在统一社会信用代码字符集中的字符 |
 | TAXID_CHECKSUM | error | 18 位税号校验位不符 | 18 位税号字符合法，但第 18 位不等于按前 17 位计算出的校验位 |
 | TAXID_FORMAT | warning | 税号格式不符合支持形式 | 非空税号既不是合法字符组成的 18 位代码，也不是 ASCII 字母/数字组成的 15 位旧式税号 |
-| NUMBER_FORMAT | warning | 发票号码格式可疑 | 非空号码不是 8 位或 20 位纯数字 |
-| CODE_FORMAT | warning | 发票代码格式可疑 | 非空代码不是 10 位或 12 位纯数字 |
-| DATE_FUTURE | warning | 开票日期晚于今天 | 开票日期晚于运行校验当天的日期 |
+| NUMBER_FORMAT | warning | 发票号码格式可疑 | 非空号码不是 8 位或 20 位 ASCII 纯数字字符串 |
+| CODE_FORMAT | warning | 发票代码格式可疑 | 非空代码不是 10 位或 12 位 ASCII 纯数字字符串 |
+| DATE_FUTURE | warning | 开票日期晚于参考日期 | 开票日期晚于 as_of（默认运行校验当天的日期） |
 | DATE_OLD | warning | 开票日期早于 2015 年 | 开票日期早于 2015-01-01 |
 | BUYER_MISMATCH | error | 购买方抬头与预期不符 | 导出时使用 --buyer-name 或 --buyer-tax-id，票面对应字段与参数不符；可以同时产生名称和税号两条 issue |
 | PDF_NO_TEXT | warning | PDF 没有可用票面文本 | 没有可用的内嵌 XML，且不能从页面文字中提取发票号码 |

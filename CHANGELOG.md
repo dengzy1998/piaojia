@@ -1,3 +1,11 @@
+# v0.2.0 — 2026-11-29
+
+- Harden XML/path/numeric validation and readable CLI errors.
+- Recompute duplicate state; stabilize summary ordering and support fixed report/validation dates.
+- Protect spreadsheet text; preflight export amounts.
+- Diagnose wrong API identifier/date types and per-path stat failures; reject XLSX float overflow/underflow before saving.
+- Add synthetic boundary/error fixtures, offline deterministic demo, API/export guide and regression tests.
+
 # 更新日志
 
 ## 0.1.0 (2026-11-27)

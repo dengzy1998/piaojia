@@ -43,6 +43,8 @@ cd piaojia
 python3 -m pip install -e ".[full]"
 ~~~
 
+v0.2 的 API、导出约定和可复现本地演示见 [使用说明](docs/usage-v0.2.md)。
+
 ## 快速开始
 
 ~~~bash

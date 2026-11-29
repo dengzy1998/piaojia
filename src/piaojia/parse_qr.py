@@ -24,6 +24,8 @@ _INVOICE_TYPES = {
 
 def parse_qr_payload(payload: str) -> Invoice | None:
     """Parse the standard comma-separated invoice fields carried by a QR code."""
+    if not isinstance(payload, str):
+        return None
     try:
         fields = payload.split(",")
         if len(fields) < 7 or fields[0] != "01":
